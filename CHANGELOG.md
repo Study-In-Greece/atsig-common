@@ -2,6 +2,26 @@
 
 Tags have no `v` prefix. The services pin a tag in their `pyproject.toml`.
 
+## 0.20.0
+
+New public API, backward-compatible.
+
+### Added
+
+- `atsig_common.db.search`: free text search for the lists of the services.
+  `search_words(term, ignore=...)` gives the words of a term (at most
+  `MAX_SEARCH_WORDS` = 10), `words_search(words, *columns, word_start=False)` asks
+  for every word in one of the columns, `word_in` is the condition of one word, and
+  `fold` / `fold_text` do the folding: lower case, no Greek accents or diaeresis,
+  final sigma as sigma. PostgreSQL only; no extension, no migration.
+
+### Upgrade notes
+
+- Bump only: nothing changes until a service uses the new module.
+- A service that moves a filter from `ilike("%term%")` to `words_search` changes
+  what it finds: each word is searched on its own (more results for a term of many
+  words), accents are ignored, and `%` and `_` are text instead of wildcards.
+
 ## 0.19.1
 
 Fix, no new public API.
