@@ -56,6 +56,28 @@ def test_unhandled_exception_log_does_not_hold_the_token_either(caplog):
     assert TOKEN not in log
 
 
+def test_template_keeps_the_prefix_of_nested_routers(caplog):
+    app = FastAPI()
+    app.add_middleware(LoggingContextMiddleware)
+    inner = APIRouter()
+
+    @inner.get("/{token}")
+    async def read_reference(token: str):
+        return {"ok": True}
+
+    outer = APIRouter()
+    outer.include_router(inner, prefix="/references")
+    app.include_router(outer, prefix="/v1")
+
+    with caplog.at_level(logging.INFO):
+        response = TestClient(app).get(f"/v1/references/{TOKEN}")
+
+    assert response.status_code == 200
+    log = middleware_log(caplog, logging.INFO)
+    assert '"GET /v1/references/{token}"' in log
+    assert TOKEN not in log
+
+
 def test_unmatched_path_is_logged_shortened(caplog):
     with caplog.at_level(logging.INFO):
         make_client().get("/nowhere/" + "x" * 500)

@@ -2,6 +2,45 @@
 
 Tags have no `v` prefix. The services pin a tag in their `pyproject.toml`.
 
+## 0.21.0
+
+Dependency change (Starlette 1.x) and one fix in the logs. No new public API.
+
+### Changed
+
+- The `fastapi` extra no longer pins `fastapi==0.128.0` and `starlette==0.50.0`. It asks
+  for `fastapi>=0.133,<0.200` and `starlette>=1.3.1`, so the `uv.lock` of each service
+  decides the version. Starlette 1.0.1 fixes CVE-2026-48710 (a malformed `Host` header
+  could change the URL that path based auth checks); the floor is 1.3.1 for the later
+  advisories of the 1.x line.
+
+### Fixed
+
+- `LoggingContextMiddleware`: with FastAPI 0.137+ `scope["route"].path` is relative to
+  the router that holds the route, so the logs showed `/{token}` instead of
+  `/references/{token}`. The log path keeps the prefix of the included routers again.
+  The real path is still never written (a secret token stays out of the logs).
+
+### Upgrade notes
+
+- Bump the tag, then `uv lock --upgrade-package atsig-common --upgrade-package fastapi
+  --upgrade-package starlette` in the service. Plan for a bigger step: Starlette 0.50 to
+  1.x removed the old `on_event`, `@app.route`, `@app.middleware` and the `Jinja2Templates`
+  options (nothing in the services uses them), and FastAPI 0.128 to 0.165 changed some
+  behaviour. Check in each service:
+  - 0.132: a JSON request without a valid JSON `Content-Type` is rejected by default
+    (`FastAPI(strict_content_type=False)` keeps the old behaviour). Matters for the
+    external clients of the applications-api.
+  - 0.137: `router.routes` is a tree, not a flat list (route comparison scripts).
+  - 0.145 and 0.155: `openapi_prefix` and the extra kwargs of `Query`, `Body`, `Form` ... are gone.
+  - 0.146: the `root_path` parameter is deprecated.
+  - 0.147 to 0.162: defaults, `null`, empty values and boolean fields of forms are handled differently.
+  - 0.142 and 0.143: native OpenTelemetry (`opentelemetry-api` is a new dependency, the
+    exporter setup is opt-in).
+- Python 3.11 or newer is needed by Starlette 1.8, and `anyio>=4.1` by FastAPI 0.162.4.
+- The 0.166.0 release of FastAPI is from 09/12/2026; the services can stay on 0.165.x
+  until it has some weeks in the field.
+
 ## 0.20.0
 
 New public API, backward-compatible.
