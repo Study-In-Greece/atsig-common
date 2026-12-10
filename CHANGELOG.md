@@ -2,6 +2,25 @@
 
 Tags have no `v` prefix. The services pin a tag in their `pyproject.toml`.
 
+## 0.21.1
+
+Fix for 0.21.0. No new public API.
+
+### Fixed
+
+- The `observability` extra now installs `jinja2`. With Starlette 1.x, `sentry_sdk.init`
+  failed at start (`ImportError: jinja2 must be installed`) in a service that had
+  `ENVIRONMENT=production` and a `GLITCHTIP_DSN`: the Starlette integration of
+  sentry-sdk imports `Jinja2Templates`, which Starlette 1.x no longer lets you import
+  without jinja2. The services do not render templates; the package only has to be
+  there.
+
+### Upgrade notes
+
+- Bump the tag, then `uv lock --upgrade-package atsig-common` in the service. The lock
+  gets `jinja2` (and `markupsafe` if it is missing).
+- A service on 0.21.0 must keep `GLITCHTIP_DSN` empty until it is on 0.21.1.
+
 ## 0.21.0
 
 Dependency change (Starlette 1.x) and one fix in the logs. No new public API.
