@@ -1,6 +1,6 @@
 # atsig-common
 
-Shared utilities package for the ATSIG (Study In Greece) microservices — `programmes-api`, `applications-api`, `profiles-api`, and any future services in the ecosystem.
+Shared utilities package for the ATSIG (Study In Greece) microservices — `programmes-api`, `applications-api`, `back-office-api` (formerly `profiles-api`), `uni-api`, `statistics-api`, `email-service`, and any future services in the ecosystem.
 
 ## What's inside
 
@@ -26,8 +26,60 @@ Shared utilities package for the ATSIG (Study In Greece) microservices — `prog
 Installed as an optional-extras package — each service pulls in only what it needs, e.g.:
 
 ```toml
-atsig-common[fastapi,db,redis,auth] @ git+https://github.com/<org>/atsig-common@<tag>
+atsig-common[fastapi,db,redis,auth] @ git+https://github.com/Study-In-Greece/atsig-common.git@0.21.0
 ```
+
+## FastAPI and Starlette versions
+
+**Since 0.21.0** this package supports Starlette 1.x and FastAPI 0.133 or newer, and the
+`fastapi` extra asks for a **range**, not an exact version:
+
+```toml
+fastapi = ["fastapi>=0.133,<0.200", "starlette>=1.3.1"]
+```
+
+| `atsig-common` | FastAPI | Starlette | How it is declared |
+|---|---|---|---|
+| 0.20.0 | 0.128.0 only | 0.50.0 only | exact pins (`==`) |
+| **0.21.0** | 0.133 up to 0.199 (tested with 0.165.2) | 1.3.1 or newer (tested with 1.10.0) | ranges (`>=`, `<`) |
+
+What the move from 0.20 to 0.21 means in practice:
+
+- **Starlette 0.50 → 1.x** is a major release. It removed the old `on_event`, `@app.route`,
+  `@app.middleware` decorators and the `Jinja2Templates` options (none of the services used
+  them; the `@app.exception_handler` of FastAPI keeps working). It also carries the security
+  fixes of the 1.x line, for example the malformed `Host` header fix (CVE-2026-48710, fixed in
+  1.0.1).
+- **FastAPI 0.128 → 0.133+** is needed because FastAPI before 0.133 refuses Starlette 1.x
+  (`starlette<1.0.0`). The newer FastAPI also changed some behaviour; see the "Upgrade notes" of
+  0.21.0 in `CHANGELOG.md`.
+- **The logging middleware** keeps the full route template in the access log
+  (`/v1/references/{token}`) with FastAPI 0.137 and newer, where the route is relative to its router.
+- A service that installs the `fastapi` extra of 0.21.0 gets these versions through its own
+  `uv lock`. A service that does not use the extra (for example `email-service`) is not affected.
+
+Why ranges, and who decides the exact version:
+
+- The library does not decide the exact version. The `uv.lock` of each service does, and the
+  Docker images are built from that lock, so a deployment always gets exactly the versions in
+  the lock file.
+- `starlette>=1.3.1` is a floor: the first line of Starlette that carries the security fixes
+  of the 1.x series (for example the malformed `Host` header, CVE-2026-48710, fixed in 1.0.1).
+  No service can lock an older Starlette.
+- `fastapi<0.200` stops a service from moving to a future FastAPI with breaking changes by
+  accident. Raise it in a new release of this package after the services were checked.
+
+A service sets or changes its versions in its own folder, without a new release of this package:
+
+```bash
+uv lock --upgrade-package "fastapi==0.165.2" --upgrade-package starlette
+```
+
+Review the diff of `uv.lock` and commit it in that service's PR. Moving to a newer FastAPI
+can change behaviour (for example `FastAPI(strict_content_type=False)` keeps the old handling
+of a JSON body without a JSON `Content-Type`; `router.routes` is a tree; the extra kwargs of
+`Query`, `Body` and `Form` were removed). The "Upgrade notes" of each release in
+`CHANGELOG.md` list what to check.
 
 ## Enabling the issuer and audience checks
 
@@ -116,17 +168,24 @@ Configuration lives in `pyproject.toml` under `[tool.ruff]`, and mirrors the con
 ## Releasing
 
 1. Merge the version-bump PR into `main`.
-2. Tag the release. Tags have no `v` prefix (`0.3.0`, `0.6.0`):
+2. Tag the release. Tags have no `v` prefix (`0.3.0`, `0.6.0`). Check first that the merge is
+   on `main` and that the version is the new one, so the tag lands on the right commit:
 ```bash
+   git switch main && git pull
+   git show HEAD:pyproject.toml | grep "^version"   # must be the new version
    git tag 0.6.0
    git push origin 0.6.0
 ```
 3. Create the GitHub release from the tag (`gh release create 0.6.0 --generate-notes`, or via the GitHub UI), with the section of `CHANGELOG.md` as notes.
-4. In each consuming service (`programmes-api`, `applications-api`, `profiles-api`, `uni-api`, `email-service`), bump the pinned tag in `pyproject.toml` (`...atsig-common.git@0.6.0`) and refresh the lockfile:
+4. In each consuming service (`programmes-api`, `applications-api`, `back-office-api`, `uni-api`, `statistics-api`, `email-service`), bump the pinned tag in `pyproject.toml` (`...atsig-common.git@0.6.0`) and refresh the lockfile:
 ```bash
    uv lock --upgrade-package atsig-common
 ```
-   Commit the updated lockfile in that service's own PR. Follow the "Upgrade notes" of the release in `CHANGELOG.md`.
+   This alone keeps the FastAPI and Starlette versions already in the lock. When the release
+   changes them, name them too: `uv lock --upgrade-package atsig-common --upgrade-package
+   "fastapi==X.Y.Z" --upgrade-package starlette`. Commit the updated lockfile in that
+   service's own PR, with the same branch name in every repo of the topic. Follow the
+   "Upgrade notes" of the release in `CHANGELOG.md`.
 
 ## Notes on breaking changes
 
