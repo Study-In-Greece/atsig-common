@@ -32,9 +32,25 @@ def loggable_path(request: Request) -> str:
     token that works as a credential. The route is known once the request has been
     routed, so this is called after the endpoint ran. A request that matched no
     route has nothing to protect, only its (shortened) path is logged.
+
+    `route.path` is relative to the router that holds the route (FastAPI 0.137+), so
+    the prefix of the included routers is taken from the real path: it is the part
+    in front of the route, and a prefix is fixed text, never a secret.
     """
-    template = getattr(request.scope.get("route"), "path", None)
-    return template or request.url.path[:200]
+    route = request.scope.get("route")
+    template = getattr(route, "path", None)
+    if not template:
+        return request.url.path[:200]
+
+    path_format = getattr(route, "path_format", None)
+    if path_format:
+        tail = path_format
+        for name, value in request.scope.get("path_params", {}).items():
+            tail = tail.replace("{" + name + "}", str(value))
+        real = request.url.path
+        if tail and real.endswith(tail):
+            return real[: len(real) - len(tail)] + template
+    return template
 
 
 class LoggingContextMiddleware:
