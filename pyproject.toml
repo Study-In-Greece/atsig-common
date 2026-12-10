@@ -1,6 +1,6 @@
 [project]
 name = "atsig-common"
-version = "0.21.0"
+version = "0.21.1"
 description = "Shared utilities for ATSIG microservices"
 authors = [{ name = "th-papaz" }]
 requires-python = ">=3.13"
@@ -32,7 +32,9 @@ auth = ["python-keycloak==6.0.0", "cryptography>=46.0.0"]
 
 files = ["aiofiles==25.1.0", "python-multipart==0.0.21"]
 
-observability = ["sentry-sdk==2.54.0", "PyJWT>=2.8.0"]
+# jinja2: the Starlette integration of sentry-sdk imports Jinja2Templates, and Starlette 1.x
+# raises ImportError at that import when jinja2 is missing (the app crashes at start)
+observability = ["sentry-sdk==2.54.0", "PyJWT>=2.8.0", "jinja2>=3.1"]
 
 cli = ["typer>=0.21,<1.0"]
 
